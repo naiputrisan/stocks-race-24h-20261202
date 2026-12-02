@@ -64,15 +64,19 @@ await runBars({
     const orders: Array<BuyInput | SellInput> = [];
 
     // 1) Queued buys from the last maintenance (funded by its sells, which
-    //    filled at this bar's open). Size to the cash actually on hand.
+    //    filled at this bar's open). Size to the cash actually on hand,
+    //    net of buys already queued in this reply — two $15 buys against
+    //    $29.95 of sell proceeds must size as $15 + $14.95, not $15 + $15.
+    let spent = 0n;
     for (const symbol of SYMBOLS) {
       const want = pending.get(symbol) ?? 0n;
-      if (want <= 0n || state.cash <= 0n) continue;
-      let n = want < state.cash ? want : state.cash;
+      if (want <= 0n || state.cash - spent <= 0n) continue;
+      let n = want < state.cash - spent ? want : state.cash - spent;
       const room = state.weightRoom(symbol);
       if (n > room) n = room;
       if (n >= MIN_NOTIONAL) {
         orders.push({ side: 'buy', symbol, notional_quote_units: n, max_slippage_bps: MAX_SLIPPAGE_BPS });
+        spent += n;
         pending.set(symbol, want - n);
       }
       // Otherwise the remainder stays queued and retries on the next bar.
@@ -85,10 +89,10 @@ await runBars({
         if (close === null) continue;
         const room = state.weightRoom(symbol);
         let n = ANCHOR_NOTIONAL < room ? ANCHOR_NOTIONAL : room;
-        const spent = orders.reduce((s, o) => (o.side === 'buy' ? s + BigInt(o.notional_quote_units) : s), 0n);
         if (n > state.cash - spent) n = state.cash - spent;
         if (n >= MIN_NOTIONAL) {
           orders.push({ side: 'buy', symbol, notional_quote_units: n, max_slippage_bps: MAX_SLIPPAGE_BPS });
+          spent += n;
         }
       }
       return orders;
@@ -127,7 +131,6 @@ await runBars({
     }
     // Buys: the two most underweight names, sized to cash on hand; the
     // rest is queued for the next bar (see step 1).
-    let spent = orders.reduce((s, o) => (o.side === 'buy' ? s + BigInt(o.notional_quote_units) : s), 0n);
     for (const { symbol, dev: d } of dev.slice(0, 2)) {
       if (d >= 0n) continue;
       const room = state.weightRoom(symbol);
