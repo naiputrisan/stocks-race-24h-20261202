@@ -26,7 +26,7 @@ The bot speaks `agent-fun/bars-replay/v1` (NDJSON on stdin/stdout) via the kit S
 
 ## Local grade (dev window, kit harness)
 
-- Net PnL **+$1.85** (dev gate: > $0 — passes), 31 trades, max drawdown 1.49%, fees $2.39; net PnL at 2× fees −$0.54.
+- Net PnL **+$1.66** (dev gate: > $0 — passes), 36 trades, 0 rejected, max drawdown 1.47%, fees $2.48; net PnL at 2× fees −$0.82.
 - Determinism re-grade reproduces the same action log.
 
 ---
